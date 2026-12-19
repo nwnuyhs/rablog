@@ -514,7 +514,22 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
         .ok()
         .or_else(|| from_theme("style.css"))
         .unwrap_or_else(|| theme::STYLE.as_bytes().to_vec());
-    ctx.asset_version = short_hash(&style);
+    // The version in "?v=" changes with the stylesheet and with any script or file in the
+    // theme's static folder, so a cache in front of the site never serves an old copy.
+    let mut assets = style.clone();
+    if let Some(d) = tdir.as_ref() {
+        let mut tfiles = Vec::new();
+        util::walk(&format!("{}/static", d), &mut tfiles);
+        tfiles.sort();
+        for f in tfiles.iter() {
+            if f.ends_with(".js") || f.ends_with(".css") {
+                if let Ok(b) = fs::read(f) {
+                    assets.extend_from_slice(&b);
+                }
+            }
+        }
+    }
+    ctx.asset_version = short_hash(&assets);
     let root = ctx.root.clone();
 
     // Content.

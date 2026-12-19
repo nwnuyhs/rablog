@@ -19,7 +19,7 @@ use std::fs;
 use std::process;
 use std::time::Instant;
 
-const VERSION: &str = "0.3.3";
+const VERSION: &str = "0.3.4";
 
 const HELP: &str = "rablog — a static blog generator written in Rattle
 
