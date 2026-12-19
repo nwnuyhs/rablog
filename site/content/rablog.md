@@ -63,6 +63,8 @@ date: 2026-12-19 08:30
 tags: [rattle, notes]
 description: Shown in lists, feeds and search results.
 slug: hello            # optional; default is the file name
+image: /cover.png      # optional share image; default: the first image
+updated: 2026-12-20    # optional; shown to search engines as dateModified
 draft: true            # skipped unless you pass -D
 ---
 ```
@@ -79,6 +81,8 @@ author = "Your Name"
 language = "en"            # "zh-CN" for Chinese labels
 posts_per_page = 10
 theme = "classic"          # or a folder name in themes/
+image = "/og.png"          # default share image (og:image)
+translations = ["zh-CN=../site-zh"]   # other-language sites, for hreflang
 menu = ["Home=/", "Archive=/archive/", "Tags=/tags/", "About=/about/"]
 footer = "Markdown is allowed here"
 ```
@@ -86,6 +90,16 @@ footer = "Markdown is allowed here"
 ## Markdown
 
 Headings get ids for linking. rablog supports emphasis, strong, strikethrough, inline code, fenced and indented code blocks, links, images, autolinks, block quotes, nested lists, task lists, tables with alignment, horizontal rules, hard line breaks and raw HTML. `javascript:` links are removed. See the [Markdown cheat sheet](/posts/markdown-cheat-sheet/).
+
+## Write in the browser
+
+Start `rablog serve` with `RABLOG_ADMIN_PASSWORD` set (10 or more characters) and open `/admin/`. After signing in you can write, edit and delete posts and pages with a live preview, mark drafts, and paste or drop images into the text (saved to `static/uploads/`). Every save writes the Markdown file and rebuilds the site; deleted files go to `.trash/`.
+
+```sh
+RABLOG_ADMIN_PASSWORD='a long password' rablog serve
+```
+
+The admin answers only on localhost or behind a reverse proxy that serves HTTPS and sends `X-Forwarded-Proto: https`. Five wrong passwords from one address lock it for 15 minutes.
 
 ## Themes
 

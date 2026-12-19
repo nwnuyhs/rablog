@@ -987,3 +987,45 @@ pub fn fingerprint(site: &str) -> u64 {
     }
     h
 }
+
+/// One Markdown file under content/, for the admin's list.
+pub struct Entry {
+    pub file: String,
+    pub title: String,
+    pub date: String,
+    pub draft: bool,
+    pub post: bool,
+    pub url: String,
+    pub tags: Vec<String>,
+}
+
+/// Every Markdown file under content/, drafts included: posts newest first, then pages.
+pub fn list_content(site: &str) -> Result<Vec<Entry>, String> {
+    let cfg = config::load(site)?;
+    let mut files = Vec::new();
+    util::walk(&format!("{}/content", site), &mut files);
+    let mut out: Vec<Entry> = Vec::new();
+    for f in files.iter().filter(|f| f.ends_with(".md")) {
+        let rel = f[site.len() + "/content/".len()..].to_string();
+        let text = fs::read_to_string(f).unwrap_or_default();
+        let (fm, _) = config::front_matter(&text);
+        let draft = fm.get("draft").map(|v| v == "true").unwrap_or(false);
+        if rel == "_index.md" {
+            out.push(Entry {
+                file: rel,
+                title: fm.get("title").cloned().unwrap_or_else(|| String::from("_index")),
+                date: String::new(),
+                draft,
+                post: false,
+                url: format!("{}/", cfg.base_path()),
+                tags: Vec::new(),
+            });
+            continue;
+        }
+        if let Some(p) = read_page(site, f, &cfg, true)? {
+            out.push(Entry { file: rel, title: p.title, date: p.date.map(|d| d.ymd()).unwrap_or_default(), draft, post: p.post, url: p.url, tags: p.tags });
+        }
+    }
+    out.sort_by(|a, b| b.post.cmp(&a.post).then(b.date.cmp(&a.date)).then(a.file.cmp(&b.file)));
+    Ok(out)
+}

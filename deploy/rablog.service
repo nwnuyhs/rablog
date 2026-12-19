@@ -8,10 +8,13 @@ ExecStart=/opt/rablog/rablog serve /opt/rablog/site --no-watch --host 0.0.0.0 --
 Restart=always
 RestartSec=2
 User=rablog
+# The admin password (RABLOG_ADMIN_PASSWORD=...), readable by root only.
+# Leave the file out to run without the /admin/ writing page.
+EnvironmentFile=-/etc/rablog/admin.env
 Group=rablog
 NoNewPrivileges=true
 ProtectSystem=strict
-ReadWritePaths=/opt/rablog/public
+ReadWritePaths=/opt/rablog/public /opt/rablog/site/content /opt/rablog/site/static /opt/rablog/site/.trash
 ProtectHome=true
 PrivateTmp=true
 

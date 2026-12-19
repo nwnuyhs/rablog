@@ -12,7 +12,9 @@ rablog turns a folder of Markdown files into a complete static website, like Hug
 - A clean built-in theme with dark mode, and theme folders for other looks; English or Chinese labels
 - Search that runs in the browser (`/search/`, from `search.json`)
 - `rablog serve`: rebuilds and reloads the browser as you save
-- **1,000 posts in about 0.3 s**; one ~900 KB binary, no dependencies
+- **Write in the browser:** an optional `/admin/` page to write, edit and delete posts and upload images
+- hreflang between language versions, share images (`og:image`) and breadcrumbs
+- **1,000 posts in about 0.3 s**; one ~1.1 MB binary, no dependencies
 
 ## Quick start
 
@@ -61,6 +63,21 @@ draft: true
 The demo uses **[Agora](https://www.ikehan.com/product/agora-theme-rablog/)**, a paid three-column theme (topics, feed, sidebar with a table of contents). It is not part of this repository: without it, `site/` builds with the built-in classic theme.
 
 Full documentation: https://rattle.blog.do/rablog/
+
+## Write in the browser
+
+`rablog serve` can also host a small admin for writing:
+
+```sh
+RABLOG_ADMIN_PASSWORD='a long password' rablog serve
+```
+
+Open `http://localhost:1313/admin/` and sign in. You can write, edit and delete posts and pages with a live preview, mark posts as drafts, and paste or drop images (they go to `static/uploads/`). Saving writes the Markdown file into `content/` and rebuilds the site. Deleted files go to `.trash/`, not away.
+
+- It is off unless `RABLOG_ADMIN_PASSWORD` is set (10 or more characters).
+- It answers only on localhost, or behind a reverse proxy that serves HTTPS and sends `X-Forwarded-Proto: https`. Requests from anywhere else get 403.
+- Five wrong passwords from one address lock it out for 15 minutes. Sign-ins last 7 days.
+- Everything stays plain files: no database.
 
 ## Build it with Rattle
 

@@ -63,6 +63,8 @@ date: 2026-12-19 08:30
 tags: [rattle, 笔记]
 description: 显示在列表、RSS 和搜索结果里的简介。
 slug: hello            # 可选，默认用文件名
+image: /cover.png      # 可选，分享图；默认用正文第一张图
+updated: 2026-12-20    # 可选，告诉搜索引擎的更新日期
 draft: true            # 草稿，加 -D 才会生成
 ---
 ```
@@ -79,6 +81,8 @@ author = "你的名字"
 language = "zh-CN"         # 中文界面；英文用 "en"
 posts_per_page = 10
 theme = "classic"          # 或 themes/ 里的主题文件夹名
+image = "/og.png"          # 默认分享图（og:image）
+translations = ["en=../site"]   # 其他语言版本的网站，用于 hreflang
 menu = ["首页=/", "归档=/archive/", "标签=/tags/", "关于=/about/"]
 footer = "这里可以写 Markdown"
 ```
@@ -86,6 +90,16 @@ footer = "这里可以写 Markdown"
 ## Markdown
 
 标题会自动生成锚点 id。支持强调、加粗、删除线、行内代码、围栏和缩进代码块、链接、图片、自动链接、引用、嵌套列表、任务列表、带对齐的表格、分隔线、硬换行和原生 HTML。`javascript:` 链接会被过滤。见 [Markdown 速查](/zh/posts/markdown-cheat-sheet/)。
+
+## 在浏览器里写文章
+
+设置环境变量 `RABLOG_ADMIN_PASSWORD`（至少 10 个字符）后运行 `rablog serve`，打开 `/admin/`。登录后可以写、改、删文章和页面，边写边预览，标记草稿，把图片直接粘贴或拖进正文（存到 `static/uploads/`）。每次保存都会写入 Markdown 文件并重新生成网站；删除的文件移到 `.trash/`。
+
+```sh
+RABLOG_ADMIN_PASSWORD='一个足够长的密码' rablog serve
+```
+
+后台只在本机，或在提供 HTTPS 并发送 `X-Forwarded-Proto: https` 的反向代理后面可用。同一地址输错 5 次密码，锁 15 分钟。
 
 ## 主题
 

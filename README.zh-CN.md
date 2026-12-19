@@ -12,7 +12,9 @@ rablog 是一个类似 Hugo、Jekyll 的**静态博客生成器**：把一个文
 - 内置简洁主题，支持深色模式；也可以用主题文件夹换外观；中英文界面
 - 浏览器内搜索（`/search/`，数据来自 `search.json`）
 - `rablog serve`：保存文件后自动重新生成并刷新浏览器
-- **1000 篇文章约 0.3 秒生成完**；单个约 900 KB 的程序，没有任何依赖
+- **在浏览器里写文章**：可选的 `/admin/` 后台，能写、改、删文章和上传图片
+- 中英文版本之间的 hreflang、分享图（`og:image`）和面包屑导航
+- **1000 篇文章约 0.3 秒生成完**；单个约 1.1 MB 的程序，没有任何依赖
 
 ## 快速开始
 
@@ -61,6 +63,21 @@ draft: true
 演示站用的是 **[Agora 主题](https://www.ikehan.com/product/agora-theme-rablog/)**：付费的问答社区风格三栏主题（左侧话题、中间信息流、右侧侧栏和文章目录），不在本仓库里；没有它时，`site/` 会用内置的 classic 主题生成。
 
 完整文档（英文）：https://rattle.blog.do/rablog/
+
+## 在浏览器里写文章
+
+`rablog serve` 还可以开一个写作后台：
+
+```sh
+RABLOG_ADMIN_PASSWORD='一个足够长的密码' rablog serve
+```
+
+打开 `http://localhost:1313/admin/` 登录后，可以写、改、删文章和页面，边写边预览，标记草稿，直接粘贴或拖入图片（存到 `static/uploads/`）。保存时写入 `content/` 里的 Markdown 文件并重新生成网站。删除的文件移到 `.trash/`，不会真的丢。
+
+- 没设 `RABLOG_ADMIN_PASSWORD`（至少 10 个字符）就不开启。
+- 只在本机，或在提供 HTTPS 并发送 `X-Forwarded-Proto: https` 的反向代理后面可用，其他来源一律 403。
+- 同一地址输错 5 次密码，锁 15 分钟；登录有效期 7 天。
+- 一切仍然是普通文件，不需要数据库。
 
 ## 用 Rattle 编译
 

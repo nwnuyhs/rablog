@@ -6,6 +6,7 @@
 // Written in Rattle's Rust dialect (crate root src/main.rs, read by the Rattle
 // compiler as `#![dialect(Rust)]`), using only Rattle's standard library.
 
+mod admin_page;
 mod config;
 mod markdown;
 mod serve;
@@ -18,7 +19,7 @@ use std::fs;
 use std::process;
 use std::time::Instant;
 
-const VERSION: &str = "0.2.0";
+const VERSION: &str = "0.3.0";
 
 const HELP: &str = "rablog — a static blog generator written in Rattle
 
@@ -36,6 +37,11 @@ Options:
   -p, --port <port>      serve: port (default 1313)
       --host <host>      serve: address to listen on (default 127.0.0.1)
       --no-watch         serve: don't watch for changes (for production)
+
+Writing in the browser:
+  Set RABLOG_ADMIN_PASSWORD (10+ characters) before `rablog serve` to open an
+  admin at /admin/ for writing, editing and deleting posts and uploading images.
+  It answers only on localhost or behind an HTTPS reverse proxy.
 ";
 
 struct Args {
