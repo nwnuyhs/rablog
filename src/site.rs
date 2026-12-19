@@ -4,7 +4,7 @@ use crate::config::{self, Config};
 use crate::markdown;
 use crate::theme::{self, Labels};
 use crate::util::{self, escape_html, escape_json, Date};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 
 pub struct Options {
@@ -29,6 +29,8 @@ struct Page {
     html: String,
     markdown: String,
     words: usize,
+    image: Option<String>,
+    updated: Option<Date>,
 }
 
 const OUTPUT_MARK: &str = ".rablog-output";
@@ -105,7 +107,17 @@ fn read_page(site: &str, file: &str, cfg: &Config, drafts: bool) -> Result<Optio
         }
     };
     let tags = fm.get("tags").map(|t| config::parse_list(t)).unwrap_or_default();
-    Ok(Some(Page { post, title, date, tags, description, url, html, markdown: body, words: util::count_words(&text) }))
+    // A share image: front matter `image`, else the first image in the post.
+    let image = match fm.get("image") {
+        Some(i) if !i.is_empty() => Some(i.clone()),
+        _ => html.find("<img src=\"").and_then(|i| {
+            let rest = &html[i + 10..];
+            rest.find('"').map(|e| rest[..e].to_string())
+        }),
+    }
+    .filter(|i| i.starts_with('/') || i.starts_with("http://") || i.starts_with("https://"));
+    let updated = fm.get("updated").or_else(|| fm.get("lastmod")).and_then(|d| util::parse_date(d));
+    Ok(Some(Page { post, title, date, tags, description, url, html, markdown: body, words: util::count_words(&text), image, updated }))
 }
 
 struct Ctx<'a> {
@@ -120,6 +132,48 @@ struct Ctx<'a> {
     right: String,
     /// A hash of the stylesheet, so caches fetch it again when it changes.
     asset_version: String,
+    /// Other-language versions: (language, base URL, paths relative to that site's root).
+    alternates: Vec<(String, String, HashSet<String>)>,
+}
+
+/// Every page path (relative to the site root) that `build` would write for a site.
+fn site_paths(site: &str) -> Result<(Config, HashSet<String>), String> {
+    let cfg = config::load(site)?;
+    let root = cfg.base_path();
+    let mut files = Vec::new();
+    util::walk(&format!("{}/content", site), &mut files);
+    let mut paths: HashSet<String> = HashSet::new();
+    let mut posts = 0;
+    for f in files.iter().filter(|f| f.ends_with(".md") && !f.ends_with("/content/_index.md")) {
+        if let Some(p) = read_page(site, f, &cfg, false)? {
+            if p.post {
+                posts += 1;
+                for t in p.tags.iter() {
+                    paths.insert(format!("/tags/{}/", util::slugify(t)));
+                }
+            }
+            paths.insert(p.url.strip_prefix(&root).unwrap_or(&p.url).to_string());
+        }
+    }
+    for p in ["/", "/archive/", "/tags/"] {
+        paths.insert(p.to_string());
+    }
+    for n in 2..=((posts + cfg.per_page - 1) / cfg.per_page) {
+        paths.insert(format!("/page/{}/", n));
+    }
+    Ok((cfg, paths))
+}
+
+/// JSON-LD breadcrumbs from (name, absolute URL) pairs.
+fn breadcrumbs(items: &[(String, String)]) -> String {
+    let list: Vec<String> = items
+        .iter()
+        .enumerate()
+        .map(|(i, (name, url))| {
+            format!("{{\"@type\":\"ListItem\",\"position\":{},\"name\":\"{}\",\"item\":\"{}\"}}", i + 1, escape_json(name), escape_json(url))
+        })
+        .collect();
+    format!("<script type=\"application/ld+json\">{{\"@context\":\"https://schema.org\",\"@type\":\"BreadcrumbList\",\"itemListElement\":[{}]}}</script>\n", list.join(","))
 }
 
 fn short_hash(data: &[u8]) -> String {
@@ -171,6 +225,19 @@ impl<'a> Ctx<'a> {
     }
 
     fn page_side(&self, title: &str, description: &str, path: &str, head_extra: &str, content: &str, side: &str) -> String {
+        self.page_full(title, description, path, head_extra, content, side, None)
+    }
+
+    /// An absolute URL for a site path ("/og.png") or a full URL.
+    fn abs_url(&self, u: &str) -> String {
+        if u.starts_with("http://") || u.starts_with("https://") {
+            u.to_string()
+        } else {
+            util::encode_path(&self.cfg.absolute(&format!("{}{}", self.root, u)))
+        }
+    }
+
+    fn page_full(&self, title: &str, description: &str, path: &str, head_extra: &str, content: &str, side: &str, image: Option<&str>) -> String {
         let full_title = if title.is_empty() || title == self.cfg.title {
             self.cfg.title.clone()
         } else {
@@ -182,12 +249,54 @@ impl<'a> Ctx<'a> {
             let abs = escape_html(&util::encode_path(&self.cfg.absolute(path)));
             head.push_str(&format!("<link rel=\"canonical\" href=\"{}\">\n<meta property=\"og:url\" content=\"{}\">\n", abs, abs));
         }
+        let image = image.map(|s| s.to_string()).or_else(|| if self.cfg.image.is_empty() { None } else { Some(self.cfg.image.clone()) });
         head.push_str(&format!(
-            "<meta property=\"og:title\" content=\"{}\">\n<meta property=\"og:description\" content=\"{}\">\n<meta property=\"og:site_name\" content=\"{}\">\n<meta name=\"twitter:card\" content=\"summary\">\n",
+            "<meta property=\"og:title\" content=\"{}\">\n<meta property=\"og:description\" content=\"{}\">\n<meta property=\"og:site_name\" content=\"{}\">\n<meta property=\"og:locale\" content=\"{}\">\n<meta name=\"twitter:card\" content=\"{}\">\n",
             escape_html(if title.is_empty() { &self.cfg.title } else { title }),
             escape_html(&desc),
-            escape_html(&self.cfg.title)
+            escape_html(&self.cfg.title),
+            escape_html(&self.cfg.language.replace('-', "_")),
+            if image.is_some() { "summary_large_image" } else { "summary" }
         ));
+        if let Some(img) = image.as_ref() {
+            let u = escape_html(&self.abs_url(img));
+            head.push_str(&format!(
+                "<meta property=\"og:image\" content=\"{}\">\n<meta property=\"og:image:alt\" content=\"{}\">\n<meta name=\"twitter:image\" content=\"{}\">\n",
+                u,
+                escape_html(if title.is_empty() { &self.cfg.title } else { title }),
+                u
+            ));
+        }
+        // hreflang: link the same path in the other-language sites.
+        let rel = path.strip_prefix(&self.root).unwrap_or(path);
+        let matches: Vec<&(String, String, HashSet<String>)> = self.alternates.iter().filter(|a| a.2.contains(rel)).collect();
+        if !matches.is_empty() && !self.cfg.base_url.is_empty() {
+            let mut links: Vec<(String, String)> = vec![(self.cfg.language.clone(), util::encode_path(&self.cfg.absolute(path)))];
+            for a in matches.iter() {
+                links.push((a.0.clone(), util::encode_path(&format!("{}{}", a.1.trim_end_matches('/'), rel))));
+            }
+            let x_default = links.iter().find(|l| l.0.to_ascii_lowercase().starts_with("en")).map(|l| l.1.clone());
+            for (lang, href) in links.iter() {
+                head.push_str(&format!("<link rel=\"alternate\" hreflang=\"{}\" href=\"{}\">\n", escape_html(lang), escape_html(href)));
+                if lang != &self.cfg.language {
+                    head.push_str(&format!("<meta property=\"og:locale:alternate\" content=\"{}\">\n", escape_html(&lang.replace('-', "_"))));
+                }
+            }
+            if let Some(x) = x_default {
+                head.push_str(&format!("<link rel=\"alternate\" hreflang=\"x-default\" href=\"{}\">\n", escape_html(&x)));
+            }
+        }
+        // Breadcrumbs for everything below the home page (not search or 404).
+        let home = format!("{}/", self.root);
+        if !self.cfg.base_url.is_empty() && path != home && !path.starts_with(&format!("{}/page/", self.root)) && !path.ends_with("/search/") && !path.ends_with("404.html") {
+            let mut items = vec![(self.cfg.title.clone(), util::encode_path(&self.cfg.absolute(&home)))];
+            let tags_url = format!("{}/tags/", self.root);
+            if path.starts_with(&tags_url) && path != tags_url {
+                items.push((self.labels.tags.to_string(), util::encode_path(&self.cfg.absolute(&tags_url))));
+            }
+            items.push((if title.is_empty() { self.cfg.title.clone() } else { title.to_string() }, util::encode_path(&self.cfg.absolute(path))));
+            head.push_str(&breadcrumbs(&items));
+        }
         head.push_str(head_extra);
         let mut menu = String::new();
         for (label, href) in self.cfg.menu.iter() {
@@ -361,7 +470,16 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
         left: String::new(),
         right: String::new(),
         asset_version: String::new(),
+        alternates: Vec::new(),
     };
+    for (lang, dir) in cfg.translations.iter() {
+        let other = if dir.starts_with('/') { dir.clone() } else { format!("{}/{}", site, dir.trim_end_matches('/')) };
+        match site_paths(&other) {
+            Ok((ocfg, paths)) if !ocfg.base_url.is_empty() => ctx.alternates.push((lang.clone(), ocfg.base_url.clone(), paths)),
+            Ok(_) => eprintln!("rablog: translation {} ({}) has no base_url; skipping hreflang", lang, other),
+            Err(e) => eprintln!("rablog: translation {} ({}): {}; skipping hreflang", lang, other, e),
+        }
+    }
     // The stylesheet: static/style.css if the site has one, else the theme's.
     let style = fs::read(format!("{}/static/style.css", site))
         .ok()
@@ -464,6 +582,12 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
         ctx.right = right;
     }
     let ctx = ctx;
+    let publisher = format!(
+        "{{\"@type\":\"Organization\",\"name\":\"{}\",\"url\":\"{}\"{}}}",
+        escape_json(&cfg.title),
+        escape_json(&util::encode_path(&cfg.absolute(&format!("{}/", ctx.root)))),
+        if cfg.image.is_empty() { String::new() } else { format!(",\"logo\":{{\"@type\":\"ImageObject\",\"url\":\"{}\"}}", escape_json(&ctx.abs_url(&cfg.image))) }
+    );
 
     prepare_output(out)?;
     let mut written = 0;
@@ -509,10 +633,13 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
         let mut ld = String::new();
         if n == 0 {
             ld = format!(
-                "<script type=\"application/ld+json\">{{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"{}\",\"description\":\"{}\",\"url\":\"{}\"}}</script>\n",
+                "<script type=\"application/ld+json\">{{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"{}\",\"description\":\"{}\",\"url\":\"{}\",\"inLanguage\":\"{}\",\"publisher\":{},\"potentialAction\":{{\"@type\":\"SearchAction\",\"target\":{{\"@type\":\"EntryPoint\",\"urlTemplate\":\"{}?q={{search_term_string}}\"}},\"query-input\":\"required name=search_term_string\"}}}}</script>\n",
                 escape_json(&cfg.title),
                 escape_json(&cfg.description),
-                escape_json(&util::encode_path(&cfg.absolute(&url)))
+                escape_json(&util::encode_path(&cfg.absolute(&url))),
+                escape_json(&cfg.language),
+                publisher,
+                escape_json(&cfg.absolute(&format!("{}/search/", root)))
             );
         }
         let html = ctx.page("", "", &url, &ld, &content);
@@ -558,18 +685,30 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
         }
         content.push_str("</article>\n");
         let d = p.date.map(|d| d.iso()).unwrap_or_default();
-        let ld = format!(
-            "<meta property=\"og:type\" content=\"article\">\n<script type=\"application/ld+json\">{{\"@context\":\"https://schema.org\",\"@type\":\"BlogPosting\",\"headline\":\"{}\",\"description\":\"{}\",\"datePublished\":\"{}\",\"url\":\"{}\",\"keywords\":\"{}\",\"author\":{{\"@type\":\"Person\",\"name\":\"{}\"}},\"inLanguage\":\"{}\"}}</script>\n",
+        let m = p.updated.or(p.date).map(|d| d.iso()).unwrap_or_default();
+        let abs = util::encode_path(&cfg.absolute(&p.url));
+        let img = p.image.clone().or_else(|| if cfg.image.is_empty() { None } else { Some(cfg.image.clone()) });
+        let mut ld = format!("<meta property=\"og:type\" content=\"article\">\n<meta property=\"article:published_time\" content=\"{}\">\n<meta property=\"article:modified_time\" content=\"{}\">\n", d, m);
+        for t in p.tags.iter() {
+            ld.push_str(&format!("<meta property=\"article:tag\" content=\"{}\">\n", escape_html(t)));
+        }
+        ld.push_str(&format!(
+            "<script type=\"application/ld+json\">{{\"@context\":\"https://schema.org\",\"@type\":\"BlogPosting\",\"headline\":\"{}\",\"description\":\"{}\",\"datePublished\":\"{}\",\"dateModified\":\"{}\",\"url\":\"{}\",\"mainEntityOfPage\":{{\"@type\":\"WebPage\",\"@id\":\"{}\"}},{}\"keywords\":\"{}\",\"wordCount\":{},\"author\":{{\"@type\":\"Person\",\"name\":\"{}\"}},\"publisher\":{},\"inLanguage\":\"{}\"}}</script>\n",
             escape_json(&p.title),
             escape_json(&p.description),
             d,
-            escape_json(&util::encode_path(&cfg.absolute(&p.url))),
+            m,
+            escape_json(&abs),
+            escape_json(&abs),
+            img.as_ref().map(|i| format!("\"image\":[\"{}\"],", escape_json(&ctx.abs_url(i)))).unwrap_or_default(),
             escape_json(&p.tags.join(", ")),
+            p.words,
             escape_json(if cfg.author.is_empty() { &cfg.title } else { &cfg.author }),
+            publisher,
             escape_json(&cfg.language)
-        );
+        ));
         let side = if cols { toc(&p.html, ctx.labels.contents) } else { String::new() };
-        let html = ctx.page_side(&p.title, &p.description, &p.url, &ld, &content, &side);
+        let html = ctx.page_full(&p.title, &p.description, &p.url, &ld, &content, &side, p.image.as_deref());
         write(out_path(out, &root, &p.url), &html)?;
     }
 
@@ -582,7 +721,7 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
             p.html
         );
         let side = if cols { toc(&p.html, ctx.labels.contents) } else { String::new() };
-        let html = ctx.page_side(&p.title, &p.description, &p.url, "", &content, &side);
+        let html = ctx.page_full(&p.title, &p.description, &p.url, "", &content, &side, p.image.as_deref());
         write(out_path(out, &root, &p.url), &html)?;
     }
 
@@ -774,6 +913,9 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
         ));
     }
     llms.push_str(&format!("\nFull text of every post: {}\n", cfg.absolute(&format!("{}/llms-full.txt", root))));
+    for (lang, base, _) in ctx.alternates.iter() {
+        llms.push_str(&format!("This site in {}: {}/llms.txt\n", lang, base.trim_end_matches('/')));
+    }
     write(format!("{}/llms.txt", out), &llms)?;
 
     let mut full = format!("# {}\n\n", cfg.title);

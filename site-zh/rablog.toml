@@ -7,5 +7,8 @@ language = "zh-CN"
 posts_per_page = 10
 # 与英文站共用 Agora 主题（付费主题，不在 GitHub 仓库里；没有时自动用内置主题）。
 theme = "../site/themes/agora"
+# 分享图（og:image）和英文版网站（用于 hreflang）。
+image = "/og.png"
+translations = ["en=../site"]
 menu = ["首页=/", "项目=/projects/", "rablog=/rablog/", "归档=/archive/", "标签=/tags/", "English=https://rattle.blog.do/"]
 footer = "主题：[Agora](https://www.ikehan.com/product/agora-theme-rablog/) · 非官方站点，与 Anthropic 无关。[GitHub 源码](https://github.com/nwnuyhs/rablog/tree/main/site-zh)"

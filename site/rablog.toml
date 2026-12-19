@@ -6,5 +6,8 @@ author = "nwnuyhs"
 language = "en"
 posts_per_page = 10
 theme = "agora"
+# Share image (og:image) and the Chinese version of this site, for hreflang.
+image = "/og.png"
+translations = ["zh-CN=../site-zh"]
 menu = ["Home=/", "Projects=/projects/", "rablog=/rablog/", "Archive=/archive/", "Tags=/tags/", "中文=/zh/"]
 footer = "Theme: [Agora](https://www.ikehan.com/product/agora-theme-rablog/) · Unofficial; not affiliated with Anthropic. Source on [GitHub](https://github.com/nwnuyhs/rablog/tree/main/site)"

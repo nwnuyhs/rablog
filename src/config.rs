@@ -15,6 +15,10 @@ pub struct Config {
     pub footer: String,
     /// "classic" (one column, the default) or "columns" (three-column, Q&A-site style).
     pub theme: String,
+    /// Default share image (og:image), a site path such as "/og.png" or a full URL.
+    pub image: String,
+    /// The same site in other languages: (language, path to that site's folder).
+    pub translations: Vec<(String, String)>,
 }
 
 impl Config {
@@ -127,6 +131,11 @@ pub fn load(site: &str) -> Result<Config, String> {
         per_page,
         footer: get("footer", ""),
         theme: get("theme", "classic").to_ascii_lowercase(),
+        image: get("image", ""),
+        translations: parse_list(&map.get("translations").cloned().unwrap_or_default())
+            .iter()
+            .filter_map(|t| t.find('=').map(|eq| (t[..eq].trim().to_string(), t[eq + 1..].trim().to_string())))
+            .collect(),
     })
 }
 
