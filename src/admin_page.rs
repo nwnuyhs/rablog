@@ -230,6 +230,9 @@ pub const JS: &str = r####"(function () {
     tags: 'Tags', modified: 'Edited'
   };
   function $(id) { return document.getElementById(id); }
+  // Lets a theme on the same site show a "write" button to whoever signed in here.
+  var markKey = 'rablog-admin:' + (root.dataset.root || '/');
+  function mark(on) { try { if (on) localStorage.setItem(markKey, '1'); else localStorage.removeItem(markKey); } catch (e) {} }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   document.querySelectorAll('[data-t]').forEach(function (el) { if (T[el.dataset.t]) el.textContent = T[el.dataset.t]; });
   document.querySelectorAll('[data-tt]').forEach(function (el) { el.title = T[el.dataset.tt] || ''; });
@@ -241,7 +244,7 @@ pub const JS: &str = r####"(function () {
       method: opts.method || 'GET', body: opts.body, credentials: 'same-origin', cache: 'no-store',
       headers: { 'X-Rablog': '1' }
     }).then(function (r) {
-      if (r.status === 401 && path !== 'login') { show('login'); throw new Error('signed out'); }
+      if (r.status === 401 && path !== 'login') { mark(false); show('login'); throw new Error('signed out'); }
       if (r.status === 403 && !(r.headers.get('content-type') || '').includes('json')) { throw new Error(T.https); }
       return r;
     });
@@ -282,12 +285,13 @@ pub const JS: &str = r####"(function () {
       return r.json().then(function (j) {
         if (!j.ok) throw new Error(r.status === 401 ? T.wrong : j.error);
         $('password').value = '';
+        mark(true);
         route();
       });
     }).catch(function (err) { $('login-error').textContent = err.message; });
   });
   $('logout').addEventListener('click', function () {
-    apiJSON('logout', { method: 'POST' }).then(function () { show('login'); });
+    apiJSON('logout', { method: 'POST' }).then(function () { mark(false); show('login'); });
   });
 
   // ---- list
@@ -520,7 +524,7 @@ pub const JS: &str = r####"(function () {
 
   // start: signed in already?
   api('session').then(function (r) {
-    if (r.ok) route(); else show('login');
+    if (r.ok) { mark(true); route(); } else show('login');
   }).catch(function (err) {
     show('login');
     if (err.message !== 'signed out') $('login-error').textContent = err.message;

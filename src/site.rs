@@ -651,7 +651,13 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
         let mut content = if cols {
             let author = if cfg.author.is_empty() { cfg.title.clone() } else { cfg.author.clone() };
             let initial: String = author.chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_default();
-            let date = p.date.map(|d| format!("<time datetime=\"{}\">{}</time> · ", d.iso(), d.ymd())).unwrap_or_default();
+            let mut date = p
+                .date
+                .map(|d| format!("<span class=\"pub\">{}<time datetime=\"{}\">{}</time></span> · ", ctx.labels.published, d.iso(), d.ymd()))
+                .unwrap_or_default();
+            if let Some(u) = p.updated.filter(|u| Some(*u) != p.date && p.date.map(|d| u.ymd() != d.ymd()).unwrap_or(true)) {
+                date.push_str(&format!("<span class=\"upd\">{}<time datetime=\"{}\">{}</time></span> · ", ctx.labels.edited, u.iso(), u.ymd()));
+            }
             let tags_html = if p.tags.is_empty() { String::new() } else { format!("<div class=\"post-tags\">{}</div>\n", ctx.tag_links(p)) };
             format!(
                 "<article class=\"card post\">\n<h1>{}</h1>\n<div class=\"byline\"><span class=\"avatar\">{}</span><div><b>{}</b>{}{}</div></div>\n<div class=\"content\">\n{}</div>\n{}",

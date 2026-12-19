@@ -138,6 +138,8 @@ pub struct Labels {
     pub contents: &'static str,
     pub stat_posts: &'static str,
     pub stat_words: &'static str,
+    pub published: &'static str,
+    pub edited: &'static str,
 }
 
 pub fn labels(zh: bool) -> Labels {
@@ -162,6 +164,8 @@ pub fn labels(zh: bool) -> Labels {
             results: "找到 %n 篇文章",
             subscribe: "订阅",
             read_more: "阅读全文",
+            published: "发布于 ",
+            edited: "编辑于 ",
             topics: "话题",
             all_tags: "全部标签 →",
             latest: "最新",
@@ -191,6 +195,8 @@ pub fn labels(zh: bool) -> Labels {
             results: "%n results",
             subscribe: "Subscribe",
             read_more: "Read more",
+            published: "Published ",
+            edited: "Updated ",
             topics: "Topics",
             all_tags: "All tags →",
             latest: "Latest",
