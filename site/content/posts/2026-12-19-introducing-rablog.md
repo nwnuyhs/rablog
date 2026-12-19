@@ -1,5 +1,6 @@
 ---
 title: "rablog: a static blog generator written in Rattle"
+image: /covers/introducing-rablog.jpg
 date: 2026-12-19 18:00
 tags: [rablog, rattle, static site generator]
 description: rablog is a Hugo-style static blog generator written in Anthropic's Rattle language. It builds 1,000 posts in about 0.3 seconds, and it generated this site.

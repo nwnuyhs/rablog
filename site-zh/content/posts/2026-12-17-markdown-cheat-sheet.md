@@ -1,5 +1,6 @@
 ---
 title: rablog Markdown 速查
+image: /covers/markdown-cheat-sheet.jpg
 date: 2026-12-17 10:00
 tags: [rablog, markdown]
 slug: markdown-cheat-sheet

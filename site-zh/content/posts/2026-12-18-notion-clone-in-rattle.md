@@ -1,5 +1,6 @@
 ---
 title: 后端用 Rattle 写的 Notion 克隆
+image: /covers/notion-clone-in-rattle.jpg
 date: 2026-12-18 20:00
 tags: [rattle, ranotion, web]
 description: ranotion 是一个极简的 Notion 式笔记工具，HTTP 后端用 Rattle 编写，不到 1 秒编译成 334 KB 的程序。

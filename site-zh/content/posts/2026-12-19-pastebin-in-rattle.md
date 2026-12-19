@@ -1,5 +1,6 @@
 ---
 title: 用 Rattle 写一个 Pastebin 和短链接服务
+image: /covers/pastebin-in-rattle.jpg
 date: 2026-12-19 16:00
 tags: [rattle, rapaste, web]
 description: rapaste 是一个 Pastebin + 短链接服务，后端不到 900 行 Rattle 代码、只用标准库。本文介绍它的实现，以及 Rattle 标准库目前能做什么。

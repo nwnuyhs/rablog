@@ -1,5 +1,6 @@
 ---
 title: 不用 32 GB 内存，怎么编译 Rattle 程序
+image: /covers/compile-rattle-without-32gb.jpg
 date: 2026-12-19 12:00
 tags: [rattle, docker, 安装]
 description: 从源码自举 Rattle 编译器需要约 32 GB 内存和 4–6 小时。用 Docker 里预编译、经过哈希校验的工具链，任何电脑都能在几秒内编译 Rattle 程序。

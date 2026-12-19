@@ -1,5 +1,6 @@
 ---
 title: How to compile Rattle programs without 32 GB of RAM
+image: /covers/compile-rattle-without-32gb.jpg
 date: 2026-12-19 12:00
 tags: [rattle, docker, install]
 description: Bootstrapping the Rattle compiler needs about 32 GB of RAM and 4–6 hours. With a prebuilt, hash-verified toolchain in Docker, you can compile Rattle programs in seconds on any machine.

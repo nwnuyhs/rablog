@@ -1,5 +1,6 @@
 ---
 title: Markdown cheat sheet for rablog
+image: /covers/markdown-cheat-sheet.jpg
 date: 2026-12-17 10:00
 tags: [rablog, markdown]
 description: Every Markdown feature rablog supports, with the source and how it renders.

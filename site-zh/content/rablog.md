@@ -63,7 +63,7 @@ date: 2026-12-19 08:30
 tags: [rattle, 笔记]
 description: 显示在列表、RSS 和搜索结果里的简介。
 slug: hello            # 可选，默认用文件名
-image: /cover.png      # 可选，分享图；默认用正文第一张图
+image: /cover.png      # 可选封面：分享图、列表缩略图、文章头图
 updated: 2026-12-20    # 可选，告诉搜索引擎的更新日期
 draft: true            # 草稿，加 -D 才会生成
 ---

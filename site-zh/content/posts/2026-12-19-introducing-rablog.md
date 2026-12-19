@@ -1,5 +1,6 @@
 ---
 title: rablog：用 Rattle 编写的静态博客生成器
+image: /covers/introducing-rablog.jpg
 date: 2026-12-19 18:00
 tags: [rablog, rattle, 静态网站生成器]
 description: rablog 是用 Anthropic Rattle 语言编写的 Hugo 式静态博客生成器，1000 篇文章约 0.3 秒生成完，这个网站就是它生成的。

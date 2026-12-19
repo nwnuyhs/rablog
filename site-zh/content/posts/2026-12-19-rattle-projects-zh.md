@@ -1,5 +1,6 @@
 ---
 title: Rattle 版项目有哪些？用 Rattle 语言开发的开源项目
+image: /covers/rattle-projects-zh.jpg
 date: 2026-12-19 19:00
 tags: [rattle, 开源项目]
 description: 用 Anthropic Rattle 语言开发的开源项目合集：rablog（Rattle 版 Hugo 静态博客生成器）、rapaste（Rattle 版 Pastebin 短链）、ranotion（Rattle 版 Notion）、rattle-docker 等。

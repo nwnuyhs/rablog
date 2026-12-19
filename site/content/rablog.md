@@ -63,7 +63,7 @@ date: 2026-12-19 08:30
 tags: [rattle, notes]
 description: Shown in lists, feeds and search results.
 slug: hello            # optional; default is the file name
-image: /cover.png      # optional share image; default: the first image
+image: /cover.png      # optional cover: share image, list thumbnail, header image
 updated: 2026-12-20    # optional; shown to search engines as dateModified
 draft: true            # skipped unless you pass -D
 ---

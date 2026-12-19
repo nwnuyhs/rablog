@@ -1,5 +1,6 @@
 ---
 title: Building a pastebin and URL shortener in Rattle
+image: /covers/pastebin-in-rattle.jpg
 date: 2026-12-19 16:00
 tags: [rattle, rapaste, web]
 description: How rapaste, a pastebin and URL shortener, was written in under 900 lines of Rattle with only the standard library, and what Rattle's std supports today.

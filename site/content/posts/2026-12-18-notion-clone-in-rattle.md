@@ -1,5 +1,6 @@
 ---
 title: A Notion clone with a Rattle backend
+image: /covers/notion-clone-in-rattle.jpg
 date: 2026-12-18 20:00
 tags: [rattle, ranotion, web]
 description: ranotion is a minimal Notion-style workspace whose HTTP backend is written in Rattle and compiled into a 334 KB binary in under a second.

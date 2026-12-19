@@ -30,6 +30,8 @@ struct Page {
     markdown: String,
     words: usize,
     image: Option<String>,
+    /// True when `image` came from front matter (a chosen cover, not just the first picture).
+    cover: bool,
     updated: Option<Date>,
 }
 
@@ -107,8 +109,11 @@ fn read_page(site: &str, file: &str, cfg: &Config, drafts: bool) -> Result<Optio
         }
     };
     let tags = fm.get("tags").map(|t| config::parse_list(t)).unwrap_or_default();
-    // A share image: front matter `image`, else the first image in the post.
+    // A share and cover image: front matter `image` (a site path such as
+    // "/covers/a.png", or a full URL), else the first image in the post (used as
+    // written). Kept as a path from the host, the site's prefix included.
     let image = match fm.get("image") {
+        Some(i) if i.starts_with('/') => Some(format!("{}{}", cfg.base_path(), i)),
         Some(i) if !i.is_empty() => Some(i.clone()),
         _ => html.find("<img src=\"").and_then(|i| {
             let rest = &html[i + 10..];
@@ -116,8 +121,9 @@ fn read_page(site: &str, file: &str, cfg: &Config, drafts: bool) -> Result<Optio
         }),
     }
     .filter(|i| i.starts_with('/') || i.starts_with("http://") || i.starts_with("https://"));
+    let cover = image.is_some() && fm.get("image").map(|i| !i.is_empty()).unwrap_or(false);
     let updated = fm.get("updated").or_else(|| fm.get("lastmod")).and_then(|d| util::parse_date(d));
-    Ok(Some(Page { post, title, date, tags, description, url, html, markdown: body, words: util::count_words(&text), image, updated }))
+    Ok(Some(Page { post, title, date, tags, description, url, html, markdown: body, words: util::count_words(&text), image, cover, updated }))
 }
 
 struct Ctx<'a> {
@@ -228,12 +234,24 @@ impl<'a> Ctx<'a> {
         self.page_full(title, description, path, head_extra, content, side, None)
     }
 
-    /// An absolute URL for a site path ("/og.png") or a full URL.
+    /// An absolute URL for a path from the host ("/blog/og.png") or a full URL.
     fn abs_url(&self, u: &str) -> String {
         if u.starts_with("http://") || u.starts_with("https://") {
             u.to_string()
         } else {
-            util::encode_path(&self.cfg.absolute(&format!("{}{}", self.root, u)))
+            util::encode_path(&self.cfg.absolute(u))
+        }
+    }
+
+    /// The site's default share image (`image` in rablog.toml) as a path from the host.
+    fn default_image(&self) -> Option<String> {
+        let i = &self.cfg.image;
+        if i.is_empty() {
+            None
+        } else if i.starts_with("http://") || i.starts_with("https://") {
+            Some(i.clone())
+        } else {
+            Some(format!("{}{}", self.root, i))
         }
     }
 
@@ -249,7 +267,7 @@ impl<'a> Ctx<'a> {
             let abs = escape_html(&util::encode_path(&self.cfg.absolute(path)));
             head.push_str(&format!("<link rel=\"canonical\" href=\"{}\">\n<meta property=\"og:url\" content=\"{}\">\n", abs, abs));
         }
-        let image = image.map(|s| s.to_string()).or_else(|| if self.cfg.image.is_empty() { None } else { Some(self.cfg.image.clone()) });
+        let image = image.map(|s| s.to_string()).or_else(|| self.default_image());
         head.push_str(&format!(
             "<meta property=\"og:title\" content=\"{}\">\n<meta property=\"og:description\" content=\"{}\">\n<meta property=\"og:site_name\" content=\"{}\">\n<meta property=\"og:locale\" content=\"{}\">\n<meta name=\"twitter:card\" content=\"{}\">\n",
             escape_html(if title.is_empty() { &self.cfg.title } else { title }),
@@ -396,10 +414,21 @@ impl<'a> Ctx<'a> {
         if self.cols {
             let url = escape_html(&p.url);
             let date = p.date.map(|d| format!("<time datetime=\"{}\">{}</time>", d.iso(), d.ymd())).unwrap_or_default();
+            // A card with the post's own image gets a thumbnail beside the summary.
+            let thumb = match p.image.as_ref() {
+                Some(i) => format!(
+                    "<a class=\"thumb\" href=\"{}\" tabindex=\"-1\" aria-hidden=\"true\"><img src=\"{}\" alt=\"\" loading=\"lazy\" decoding=\"async\"></a>",
+                    url,
+                    escape_html(i)
+                ),
+                None => String::new(),
+            };
             return format!(
-                "<li><h2><a href=\"{}\">{}</a></h2><p class=\"summary\">{}<a class=\"more\" href=\"{}\">{} ›</a></p><div class=\"actions\">{}<span>{}</span>{}</div></li>\n",
+                "<li{}><h2><a href=\"{}\">{}</a></h2><div class=\"excerpt\">{}<p class=\"summary\">{}<a class=\"more\" href=\"{}\">{} ›</a></p></div><div class=\"actions\">{}<span>{}</span>{}</div></li>\n",
+                if thumb.is_empty() { "" } else { " class=\"has-thumb\"" },
                 url,
                 escape_html(&p.title),
+                thumb,
                 escape_html(&p.description),
                 url,
                 self.labels.read_more,
@@ -586,7 +615,7 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
         "{{\"@type\":\"Organization\",\"name\":\"{}\",\"url\":\"{}\"{}}}",
         escape_json(&cfg.title),
         escape_json(&util::encode_path(&cfg.absolute(&format!("{}/", ctx.root)))),
-        if cfg.image.is_empty() { String::new() } else { format!(",\"logo\":{{\"@type\":\"ImageObject\",\"url\":\"{}\"}}", escape_json(&ctx.abs_url(&cfg.image))) }
+        if cfg.image.is_empty() { String::new() } else { format!(",\"logo\":{{\"@type\":\"ImageObject\",\"url\":\"{}\"}}", escape_json(&ctx.abs_url(&ctx.default_image().unwrap_or_default()))) }
     );
 
     prepare_output(out)?;
@@ -659,6 +688,10 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
                 date.push_str(&format!("<span class=\"upd\">{}<time datetime=\"{}\">{}</time></span> · ", ctx.labels.edited, u.iso(), u.ymd()));
             }
             let tags_html = if p.tags.is_empty() { String::new() } else { format!("<div class=\"post-tags\">{}</div>\n", ctx.tag_links(p)) };
+            let cover = match (p.cover, p.image.as_ref()) {
+                (true, Some(i)) => format!("<figure class=\"cover\"><img src=\"{}\" alt=\"\"></figure>\n", escape_html(i)),
+                _ => String::new(),
+            };
             format!(
                 "<article class=\"card post\">\n<h1>{}</h1>\n<div class=\"byline\"><span class=\"avatar\">{}</span><div><b>{}</b>{}{}</div></div>\n<div class=\"content\">\n{}</div>\n{}",
                 escape_html(&p.title),
@@ -669,6 +702,7 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
                 p.html,
                 tags_html
             )
+            .replacen("<article class=\"card post\">\n", &format!("<article class=\"card post{}\">\n{}", if cover.is_empty() { "" } else { " has-cover" }, cover), 1)
         } else {
             format!(
                 "<article class=\"post\">\n<h1>{}</h1>\n<p class=\"meta\">{}</p>\n<div class=\"content\">\n{}</div>\n",
@@ -693,7 +727,7 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
         let d = p.date.map(|d| d.iso()).unwrap_or_default();
         let m = p.updated.or(p.date).map(|d| d.iso()).unwrap_or_default();
         let abs = util::encode_path(&cfg.absolute(&p.url));
-        let img = p.image.clone().or_else(|| if cfg.image.is_empty() { None } else { Some(cfg.image.clone()) });
+        let img = p.image.clone().or_else(|| ctx.default_image());
         let mut ld = format!("<meta property=\"og:type\" content=\"article\">\n<meta property=\"article:published_time\" content=\"{}\">\n<meta property=\"article:modified_time\" content=\"{}\">\n", d, m);
         for t in p.tags.iter() {
             ld.push_str(&format!("<meta property=\"article:tag\" content=\"{}\">\n", escape_html(t)));
@@ -984,6 +1018,13 @@ pub fn fingerprint(site: &str) -> u64 {
         util::walk(&format!("{}/{}", site, d), &mut files);
     }
     files.push(format!("{}/rablog.toml", site));
+    // A theme given as a path ("../shared/themes/x") lives outside the site: watch it too.
+    if let Ok(cfg) = config::load(site) {
+        let t = cfg.theme.trim();
+        if t.contains('/') {
+            util::walk(&format!("{}/{}", site, t.trim_end_matches('/')), &mut files);
+        }
+    }
     let mut h: u64 = 1469598103934665603;
     for f in files.iter() {
         for b in f.bytes() {
