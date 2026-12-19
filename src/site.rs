@@ -836,12 +836,17 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
         }
         let tags_json: Vec<String> = p.tags.iter().map(|t| format!("\"{}\"", escape_json(t))).collect();
         sj.push_str(&format!(
-            "{{\"t\":\"{}\",\"u\":\"{}\",\"d\":\"{}\",\"g\":[{}],\"a\":\"{}\"}}",
+            "{{\"t\":\"{}\",\"u\":\"{}\",\"d\":\"{}\",\"g\":[{}],\"a\":\"{}\"{}}}",
             escape_json(&p.title),
             escape_json(&p.url),
             escape_json(&p.description),
             tags_json.join(","),
-            p.date.map(|d| d.ymd()).unwrap_or_default()
+            p.date.map(|d| d.ymd()).unwrap_or_default(),
+            // "i": the post's cover image, for themes that show related posts with pictures.
+            match (p.cover, p.image.as_ref()) {
+                (true, Some(i)) => format!(",\"i\":\"{}\"", escape_json(i)),
+                _ => String::new(),
+            }
         ));
     }
     sj.push_str("]\n");
