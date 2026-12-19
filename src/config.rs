@@ -13,6 +13,8 @@ pub struct Config {
     pub menu: Vec<(String, String)>,
     pub per_page: usize,
     pub footer: String,
+    /// "classic" (one column, the default) or "columns" (three-column, Q&A-site style).
+    pub theme: String,
 }
 
 impl Config {
@@ -124,6 +126,7 @@ pub fn load(site: &str) -> Result<Config, String> {
         menu,
         per_page,
         footer: get("footer", ""),
+        theme: get("theme", "classic").to_ascii_lowercase(),
     })
 }
 

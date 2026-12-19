@@ -18,7 +18,7 @@ use std::fs;
 use std::process;
 use std::time::Instant;
 
-const VERSION: &str = "0.1.0";
+const VERSION: &str = "0.2.0";
 
 const HELP: &str = "rablog — a static blog generator written in Rattle
 
@@ -140,7 +140,7 @@ fn cmd_new(args: &Args) -> Result<(), String> {
     let today = util::date_from_unix(util::now_secs()).ymd();
     write_new(
         &format!("{}/rablog.toml", dir),
-        "# rablog site settings\ntitle = \"My Blog\"\ndescription = \"Notes, written in Markdown, built with rablog.\"\n# The address the site will live at, e.g. \"https://blog.example.com\". Used for\n# canonical links, the RSS feed and the sitemap.\nbase_url = \"\"\nauthor = \"\"\n# \"en\" or \"zh-CN\" (Chinese labels).\nlanguage = \"en\"\nposts_per_page = 10\nmenu = [\"Home=/\", \"Archive=/archive/\", \"Tags=/tags/\", \"About=/about/\"]\nfooter = \"\"\n",
+        "# rablog site settings\ntitle = \"My Blog\"\ndescription = \"Notes, written in Markdown, built with rablog.\"\n# The address the site will live at, e.g. \"https://blog.example.com\". Used for\n# canonical links, the RSS feed and the sitemap.\nbase_url = \"\"\nauthor = \"\"\n# \"en\" or \"zh-CN\" (Chinese labels).\nlanguage = \"en\"\nposts_per_page = 10\n# \"classic\" (built in) or the name of a theme folder in themes/.\ntheme = \"classic\"\nmenu = [\"Home=/\", \"Archive=/archive/\", \"Tags=/tags/\", \"About=/about/\"]\nfooter = \"\"\n",
     )?;
     write_new(&format!("{}/content/_index.md", dir), "Welcome! This intro comes from `content/_index.md`. Posts live in `content/posts/`.\n")?;
     write_new(

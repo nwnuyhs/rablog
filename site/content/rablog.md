@@ -3,7 +3,7 @@ title: rablog documentation
 description: How to install and use rablog, a static blog generator written in Rattle: commands, content layout, front matter, rablog.toml, themes and deployment.
 ---
 
-rablog turns a folder of Markdown files into a complete static website. It is written in [Rattle](https://github.com/anthropics/rattle) and compiled with the Rattle compiler into one static x86-64 Linux binary of about 830 KB. Source: [github.com/nwnuyhs/rablog](https://github.com/nwnuyhs/rablog).
+rablog turns a folder of Markdown files into a complete static website. It is written in [Rattle](https://github.com/anthropics/rattle) and compiled with the Rattle compiler into one static x86-64 Linux binary of about 900 KB. Source: [github.com/nwnuyhs/rablog](https://github.com/nwnuyhs/rablog).
 
 ## What it makes
 
@@ -12,7 +12,8 @@ rablog turns a folder of Markdown files into a complete static website. It is wr
 - `feed.xml` (RSS 2.0 with full content), `sitemap.xml`, `robots.txt` and a `404.html`
 - `llms.txt` and `llms-full.txt`, so AI assistants can read the site
 - Canonical links, Open Graph tags and JSON-LD (`BlogPosting`) on every post
-- A clean built-in theme with dark mode; English or Chinese labels
+- A clean built-in theme with dark mode, and theme folders for other looks; English or Chinese labels
+- Search that runs in the browser, at `/search/`
 
 ## Install
 
@@ -49,6 +50,7 @@ my-blog/
     posts/
       hello.md         # a post at /posts/hello/
   static/              # copied as is (images, CNAME, ...)
+  themes/              # optional: theme folders
   layouts/base.html    # optional: replaces the page shell
 ```
 
@@ -76,6 +78,7 @@ base_url = "https://blog.example.com"
 author = "Your Name"
 language = "en"            # "zh-CN" for Chinese labels
 posts_per_page = 10
+theme = "classic"          # or a folder name in themes/
 menu = ["Home=/", "Archive=/archive/", "Tags=/tags/", "About=/about/"]
 footer = "Markdown is allowed here"
 ```
@@ -86,7 +89,13 @@ Headings get ids for linking. rablog supports emphasis, strong, strikethrough, i
 
 ## Themes
 
-Put a `static/style.css` in your site to replace the built-in stylesheet, or a `layouts/base.html` to replace the page shell. The shell can use `{{lang}}`, `{{title}}`, `{{description}}`, `{{site_title}}`, `{{root}}`, `{{head}}`, `{{menu}}`, `{{content}}` and `{{footer}}`.
+rablog has one built-in theme, **classic**: one centered column, for reading.
+
+A theme can also be a folder: `themes/<name>/` with `base.html`, `style.css` and `theme.toml`. Set `theme = "<name>"` in `rablog.toml`. If the folder is missing, rablog falls back to classic.
+
+This site uses the **[Agora theme](https://www.ikehan.com/product/agora-theme-rablog/)** (paid, $19): three columns, laid out like a Q&A site. Topics (your most used tags) and years on the left; the post feed in the middle; on the right, a site card with counts, the latest posts and, on long posts, a table of contents that stays in view. A top bar holds the menu and a search box. It follows dark mode and folds to one column on phones.
+
+To restyle a site yourself, put a `static/style.css` in your site to replace the built-in stylesheet, or a `layouts/base.html` to replace the page shell. The shell can use `{{lang}}`, `{{title}}`, `{{description}}`, `{{site_title}}`, `{{root}}`, `{{head}}`, `{{menu}}`, `{{content}}` and `{{footer}}`.
 
 ## Deploy
 

@@ -11,7 +11,7 @@ pub const BASE: &str = r#"<!doctype html>
 <meta name="generator" content="rablog (Rattle)">
 {{head}}<link rel="alternate" type="application/rss+xml" title="{{site_title}}" href="{{root}}/feed.xml">
 <link rel="icon" href="{{root}}/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="{{root}}/style.css">
+<link rel="stylesheet" href="{{root}}/style.css?v={{asset_version}}">
 </head>
 <body>
 <header class="site">
@@ -49,7 +49,7 @@ header.site .wrap { display: flex; flex-wrap: wrap; align-items: center; justify
 .brand { font-weight: 700; font-size: 19px; color: var(--fg); text-decoration: none; }
 header.site nav a { color: var(--muted); text-decoration: none; margin-left: 18px; font-size: 15px; }
 header.site nav a:first-child { margin-left: 0; }
-header.site nav a:hover { color: var(--fg); }
+header.site nav a:hover, header.site nav a.active { color: var(--fg); }
 main { padding-top: 36px; padding-bottom: 56px; min-height: 60vh; }
 h1, h2, h3, h4 { line-height: 1.3; margin: 1.8em 0 .6em; letter-spacing: -0.01em; }
 h1 { font-size: 32px; margin-top: 0; }
@@ -100,6 +100,10 @@ footer.site a { color: var(--muted); }
 }
 "#;
 
+/// The search page's script; `__ROOT__` and the labels are filled in by site.rs.
+pub const SEARCH_SCRIPT: &str = r#"<script>(function(){var root="__ROOT__",fmt="__RESULTS__";var box=document.getElementById('q'),out=document.getElementById('results'),info=document.getElementById('info'),data=null;box.value=new URLSearchParams(location.search).get('q')||'';function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}function run(){if(!data)return;var words=box.value.trim().toLowerCase().split(/\s+/).filter(Boolean);var hits=words.length?data.filter(function(p){var h=(p.t+' '+p.d+' '+p.g.join(' ')).toLowerCase();return words.every(function(w){return h.indexOf(w)>=0})}):data;info.textContent=words.length?fmt.replace('%n',hits.length):'';out.innerHTML=hits.map(function(p){return '<li><h2><a href="'+esc(p.u)+'">'+esc(p.t)+'</a></h2><p class="summary">'+esc(p.d)+'</p><div class="actions"><span>'+esc(p.a)+'</span></div></li>'}).join('')}fetch(root+'/search.json').then(function(r){return r.json()}).then(function(j){data=j;run()});box.addEventListener('input',function(){history.replaceState(null,'',box.value?'?q='+encodeURIComponent(box.value):location.pathname);run()});box.focus()})();</script>
+"#;
+
 pub const FAVICON: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#9c3d24"/><path d="M10 7h7.5a5.5 5.5 0 0 1 2.2 10.54L24 25h-4.6l-3.7-7H14v7h-4z M14 10.6v3.9h3.3a1.95 1.95 0 0 0 0-3.9z" fill="#fff" fill-rule="evenodd"/></svg>
 "##;
 
@@ -122,12 +126,24 @@ pub struct Labels {
     pub not_found_text: &'static str,
     pub home: &'static str,
     pub powered: &'static str,
+    pub search: &'static str,
+    pub search_placeholder: &'static str,
+    pub results: &'static str,
+    pub subscribe: &'static str,
+    pub read_more: &'static str,
+    pub topics: &'static str,
+    pub all_tags: &'static str,
+    pub latest: &'static str,
+    pub latest_posts: &'static str,
+    pub contents: &'static str,
+    pub stat_posts: &'static str,
+    pub stat_words: &'static str,
 }
 
 pub fn labels(zh: bool) -> Labels {
     if zh {
         Labels {
-            read: "阅读约",
+            read: "阅读约 ",
             min_read: "分钟",
             tags: "标签",
             archive: "归档",
@@ -141,6 +157,18 @@ pub fn labels(zh: bool) -> Labels {
             not_found_text: "你要找的页面不存在，可能已被移动或删除。",
             home: "返回首页",
             powered: "由 <a href=\"https://github.com/nwnuyhs/rablog\">rablog</a> 生成（用 Rattle 编写）",
+            search: "搜索",
+            search_placeholder: "搜索文章",
+            results: "找到 %n 篇文章",
+            subscribe: "订阅",
+            read_more: "阅读全文",
+            topics: "话题",
+            all_tags: "全部标签 →",
+            latest: "最新",
+            latest_posts: "最新文章",
+            contents: "目录",
+            stat_posts: "文章",
+            stat_words: "字数",
         }
     } else {
         Labels {
@@ -158,6 +186,18 @@ pub fn labels(zh: bool) -> Labels {
             not_found_text: "The page you are looking for does not exist. It may have been moved or deleted.",
             home: "Back to the home page",
             powered: "Built with <a href=\"https://github.com/nwnuyhs/rablog\">rablog</a>, written in Rattle",
+            search: "Search",
+            search_placeholder: "Search posts",
+            results: "%n results",
+            subscribe: "Subscribe",
+            read_more: "Read more",
+            topics: "Topics",
+            all_tags: "All tags →",
+            latest: "Latest",
+            latest_posts: "Latest posts",
+            contents: "Contents",
+            stat_posts: "Posts",
+            stat_words: "Words",
         }
     }
 }

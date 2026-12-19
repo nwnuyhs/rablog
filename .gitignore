@@ -1,4 +1,8 @@
 /rablog
 /public/
 /site/public/
+/site-zh/public/
 /target/
+# The Agora theme is a paid theme and is not part of this repository.
+/site/themes/
+/site-zh/themes/

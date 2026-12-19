@@ -114,10 +114,63 @@ struct Ctx<'a> {
     labels: Labels,
     root: String,
     live: bool,
+    /// The three-column theme.
+    cols: bool,
+    left: String,
+    right: String,
+    /// A hash of the stylesheet, so caches fetch it again when it changes.
+    asset_version: String,
+}
+
+fn short_hash(data: &[u8]) -> String {
+    let mut h: u64 = 1469598103934665603;
+    for b in data {
+        h = (h ^ *b as u64).wrapping_mul(1099511628211);
+    }
+    format!("{:016x}", h)[..10].to_string()
+}
+
+/// A table of contents from the h2/h3 headings of rendered HTML.
+fn toc(html: &str, title: &str) -> String {
+    let mut items = String::new();
+    let mut count = 0;
+    let mut rest = html;
+    while let Some(i) = rest.find("<h") {
+        let tail = &rest[i..];
+        let level = match tail.as_bytes().get(2) {
+            Some(b'2') => 2,
+            Some(b'3') => 3,
+            _ => 0,
+        };
+        if level > 0 && tail[3..].starts_with(" id=\"") {
+            if let Some(q) = tail[8..].find('"') {
+                let id = &tail[8..8 + q];
+                let close = format!("</h{}>", level);
+                if let (Some(gt), Some(end)) = (tail.find('>'), tail.find(&close)) {
+                    if gt < end {
+                        let text = util::strip_tags(&tail[gt + 1..end]);
+                        items.push_str(&format!("<li class=\"h{}\"><a href=\"#{}\">{}</a></li>", level, id, text.trim()));
+                        count += 1;
+                        rest = &tail[end..];
+                        continue;
+                    }
+                }
+            }
+        }
+        rest = &tail[2..];
+    }
+    if count < 2 {
+        return String::new();
+    }
+    format!("<div class=\"card toc\"><h3>{}</h3><ul>{}</ul></div>\n", title, items)
 }
 
 impl<'a> Ctx<'a> {
     fn page(&self, title: &str, description: &str, path: &str, head_extra: &str, content: &str) -> String {
+        self.page_side(title, description, path, head_extra, content, "")
+    }
+
+    fn page_side(&self, title: &str, description: &str, path: &str, head_extra: &str, content: &str, side: &str) -> String {
         let full_title = if title.is_empty() || title == self.cfg.title {
             self.cfg.title.clone()
         } else {
@@ -138,14 +191,33 @@ impl<'a> Ctx<'a> {
         head.push_str(head_extra);
         let mut menu = String::new();
         for (label, href) in self.cfg.menu.iter() {
-            let href = if href.starts_with('/') { format!("{}{}", self.root, href) } else { href.clone() };
-            menu.push_str(&format!("<a href=\"{}\">{}</a>", escape_html(&href), escape_html(label)));
+            let internal = href.starts_with('/');
+            let href = if internal { format!("{}{}", self.root, href) } else { href.clone() };
+            let home = format!("{}/", self.root);
+            let active = internal
+                && if href == home { path == home || path.starts_with(&format!("{}/page/", self.root)) } else { path.starts_with(&href) };
+            menu.push_str(&format!(
+                "<a{} href=\"{}\">{}</a>",
+                if active { " class=\"active\"" } else { "" },
+                escape_html(&href),
+                escape_html(label)
+            ));
         }
         let footer = if self.cfg.footer.is_empty() {
             format!("© {} · {}", escape_html(if self.cfg.author.is_empty() { &self.cfg.title } else { &self.cfg.author }), self.labels.powered)
         } else {
             format!("{} · {}", markdown::inline(&self.cfg.footer), self.labels.powered)
         };
+        let content_owned;
+        let content = if self.cols && !content.starts_with("<div class=\"card") && !content.starts_with("<article class=\"card") {
+            content_owned = format!("<div class=\"card pad\">\n{}</div>\n", content);
+            &content_owned
+        } else {
+            content
+        };
+        let mark = format!("href=\"{}\"", escape_html(path));
+        let left = self.left.replacen(&mark, &format!("class=\"active\" {}", mark), 1);
+        let initial: String = self.cfg.title.chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_default();
         let mut html = theme::fill(
             &self.layout,
             &[
@@ -158,6 +230,13 @@ impl<'a> Ctx<'a> {
                 ("menu", &menu),
                 ("content", content),
                 ("footer", &footer),
+                ("left", &left),
+                ("right", &self.right),
+                ("side", side),
+                ("initial", &escape_html(&initial)),
+                ("search_placeholder", self.labels.search_placeholder),
+                ("subscribe", self.labels.subscribe),
+                ("asset_version", &self.asset_version),
             ],
         );
         if self.live {
@@ -191,7 +270,35 @@ impl<'a> Ctx<'a> {
         line
     }
 
+    fn reading(&self, p: &Page) -> String {
+        let minutes = (p.words / if self.cfg.zh() { 400 } else { 220 }).max(1);
+        format!("{}{} {}", self.labels.read, minutes, self.labels.min_read).trim().to_string()
+    }
+
+    fn tag_links(&self, p: &Page) -> String {
+        let mut out = String::new();
+        for t in p.tags.iter() {
+            out.push_str(&format!("<a class=\"tag\" href=\"{}\">{}</a>", escape_html(&self.tag_url(t)), escape_html(t)));
+        }
+        out
+    }
+
     fn list_item(&self, p: &Page) -> String {
+        if self.cols {
+            let url = escape_html(&p.url);
+            let date = p.date.map(|d| format!("<time datetime=\"{}\">{}</time>", d.iso(), d.ymd())).unwrap_or_default();
+            return format!(
+                "<li><h2><a href=\"{}\">{}</a></h2><p class=\"summary\">{}<a class=\"more\" href=\"{}\">{} ›</a></p><div class=\"actions\">{}<span>{}</span>{}</div></li>\n",
+                url,
+                escape_html(&p.title),
+                escape_html(&p.description),
+                url,
+                self.labels.read_more,
+                date,
+                self.reading(p),
+                self.tag_links(p)
+            );
+        }
         format!(
             "<li><h2><a href=\"{}\">{}</a></h2><p class=\"meta\">{}</p><p class=\"summary\">{}</p></li>\n",
             escape_html(&p.url),
@@ -232,8 +339,35 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
     if let Some(b) = opts.base_url.as_ref() {
         cfg.base_url = b.trim_end_matches('/').to_string();
     }
-    let layout = fs::read_to_string(format!("{}/layouts/base.html", site)).unwrap_or_else(|_| theme::BASE.to_string());
-    let ctx = Ctx { cfg: &cfg, layout, labels: theme::labels(cfg.zh()), root: cfg.base_path(), live: opts.live_reload };
+    // A theme folder (themes/<name>/ or a path) with base.html, style.css and theme.toml.
+    let tdir = theme_dir(site, &cfg.theme);
+    let cols = tdir
+        .as_ref()
+        .and_then(|d| fs::read_to_string(format!("{}/theme.toml", d)).ok())
+        .map(|t| t.lines().any(|l| l.trim_start().starts_with("layout") && l.contains("columns")))
+        .unwrap_or(false);
+    let from_theme = |file: &str| tdir.as_ref().and_then(|d| fs::read(format!("{}/{}", d, file)).ok());
+    let layout = match fs::read_to_string(format!("{}/layouts/base.html", site)) {
+        Ok(l) => l,
+        Err(_) => from_theme("base.html").map(|b| String::from_utf8_lossy(&b).to_string()).unwrap_or_else(|| theme::BASE.to_string()),
+    };
+    let mut ctx = Ctx {
+        cfg: &cfg,
+        layout,
+        labels: theme::labels(cfg.zh()),
+        root: cfg.base_path(),
+        live: opts.live_reload,
+        cols,
+        left: String::new(),
+        right: String::new(),
+        asset_version: String::new(),
+    };
+    // The stylesheet: static/style.css if the site has one, else the theme's.
+    let style = fs::read(format!("{}/static/style.css", site))
+        .ok()
+        .or_else(|| from_theme("style.css"))
+        .unwrap_or_else(|| theme::STYLE.as_bytes().to_vec());
+    ctx.asset_version = short_hash(&style);
     let root = ctx.root.clone();
 
     // Content.
@@ -256,6 +390,80 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
         }
     }
     posts.sort_by(|a, b| b.date.cmp(&a.date).then(a.title.cmp(&b.title)));
+    let mut tags: BTreeMap<String, (String, Vec<usize>)> = BTreeMap::new();
+    for (k, p) in posts.iter().enumerate() {
+        for t in p.tags.iter() {
+            let slug = util::slugify(t);
+            if slug.is_empty() {
+                continue;
+            }
+            tags.entry(slug).or_insert_with(|| (t.clone(), Vec::new())).1.push(k);
+        }
+    }
+
+    if cols {
+        // Left: topics (the most used tags) and years.
+        let mut by_count: Vec<(&String, &String, usize)> = tags.iter().map(|(slug, (name, l))| (slug, name, l.len())).collect();
+        by_count.sort_by(|a, b| b.2.cmp(&a.2).then(a.1.to_lowercase().cmp(&b.1.to_lowercase())));
+        let mut left = format!("<div class=\"card\"><h3>{}</h3><ul class=\"nav-list\">\n", ctx.labels.topics);
+        for (slug, name, n) in by_count.iter().take(14) {
+            left.push_str(&format!(
+                "<li><a href=\"{}/tags/{}/\">{}<span class=\"n\">{}</span></a></li>\n",
+                ctx.root,
+                escape_html(slug),
+                escape_html(name),
+                n
+            ));
+        }
+        left.push_str(&format!("</ul><a class=\"all\" href=\"{}/tags/\">{}</a></div>\n", ctx.root, ctx.labels.all_tags));
+        let mut years: Vec<(i64, usize)> = Vec::new();
+        for p in posts.iter() {
+            let y = p.date.map(|d| d.year).unwrap_or(0);
+            match years.last_mut() {
+                Some(last) if last.0 == y => last.1 += 1,
+                _ => years.push((y, 1)),
+            }
+        }
+        if !years.is_empty() {
+            left.push_str(&format!("<div class=\"card\"><h3>{}</h3><ul class=\"nav-list years\">\n", ctx.labels.archive));
+            for (y, n) in years.iter() {
+                left.push_str(&format!("<li><a href=\"{}/archive/#y{}\">{}<span class=\"n\">{}</span></a></li>\n", ctx.root, y, y, n));
+            }
+            left.push_str("</ul></div>\n");
+        }
+        ctx.left = left;
+
+        // Right: the site card with counts, then the latest posts.
+        let author = if cfg.author.is_empty() { cfg.title.clone() } else { cfg.author.clone() };
+        let initial: String = cfg.title.chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_default();
+        let words: usize = posts.iter().map(|p| p.words).sum();
+        let words_text = if words >= 10000 { format!("{:.1}{}", words as f64 / if cfg.zh() { 10000.0 } else { 1000.0 }, if cfg.zh() { "万" } else { "k" }) } else if words >= 1000 && !cfg.zh() { format!("{:.1}k", words as f64 / 1000.0) } else { words.to_string() };
+        let mut right = format!(
+            "<div class=\"card profile\"><div class=\"who\"><span class=\"avatar big\">{}</span><div><b>{}</b><span class=\"by\">{}</span></div></div>\n<p>{}</p>\n<div class=\"stats\"><a href=\"{}/archive/\"><b>{}</b>{}</a><a href=\"{}/tags/\"><b>{}</b>{}</a><a href=\"{}/llms-full.txt\"><b>{}</b>{}</a></div></div>\n",
+            escape_html(&initial),
+            escape_html(&cfg.title),
+            escape_html(&author),
+            escape_html(&cfg.description),
+            ctx.root,
+            posts.len(),
+            ctx.labels.stat_posts,
+            ctx.root,
+            tags.len(),
+            ctx.labels.tags,
+            ctx.root,
+            words_text,
+            ctx.labels.stat_words
+        );
+        if !posts.is_empty() {
+            right.push_str(&format!("<div class=\"card\"><h3>{}</h3><ol class=\"hot\">\n", ctx.labels.latest_posts));
+            for p in posts.iter().take(6) {
+                right.push_str(&format!("<li><a href=\"{}\">{}</a></li>\n", escape_html(&p.url), escape_html(&p.title)));
+            }
+            right.push_str("</ol></div>\n");
+        }
+        ctx.right = right;
+    }
+    let ctx = ctx;
 
     prepare_output(out)?;
     let mut written = 0;
@@ -269,6 +477,12 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
     let total_pages = ((posts.len() + per - 1) / per).max(1);
     for n in 0..total_pages {
         let mut content = String::new();
+        if cols {
+            content.push_str(&format!(
+                "<div class=\"card feed\">\n<nav class=\"feed-tabs\"><a class=\"active\" href=\"{}/\">{}</a><a href=\"{}/archive/\">{}</a><a href=\"{}/tags/\">{}</a></nav>\n",
+                root, ctx.labels.latest, root, ctx.labels.archive, root, ctx.labels.tags
+            ));
+        }
         if n == 0 && !intro.is_empty() {
             content.push_str(&format!("<section class=\"intro content\">\n{}</section>\n", intro));
         }
@@ -288,6 +502,9 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
             }
             content.push_str("</nav>\n");
         }
+        if cols {
+            content.push_str("</div>\n");
+        }
         let url = page_url(n);
         let mut ld = String::new();
         if n == 0 {
@@ -304,12 +521,29 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
 
     // Posts.
     for (k, p) in posts.iter().enumerate() {
-        let mut content = format!(
-            "<article class=\"post\">\n<h1>{}</h1>\n<p class=\"meta\">{}</p>\n<div class=\"content\">\n{}</div>\n",
-            escape_html(&p.title),
-            ctx.meta_line(p),
-            p.html
-        );
+        let mut content = if cols {
+            let author = if cfg.author.is_empty() { cfg.title.clone() } else { cfg.author.clone() };
+            let initial: String = author.chars().next().map(|c| c.to_uppercase().collect()).unwrap_or_default();
+            let date = p.date.map(|d| format!("<time datetime=\"{}\">{}</time> · ", d.iso(), d.ymd())).unwrap_or_default();
+            let tags_html = if p.tags.is_empty() { String::new() } else { format!("<div class=\"post-tags\">{}</div>\n", ctx.tag_links(p)) };
+            format!(
+                "<article class=\"card post\">\n<h1>{}</h1>\n<div class=\"byline\"><span class=\"avatar\">{}</span><div><b>{}</b>{}{}</div></div>\n<div class=\"content\">\n{}</div>\n{}",
+                escape_html(&p.title),
+                escape_html(&initial),
+                escape_html(&author),
+                date,
+                ctx.reading(p),
+                p.html,
+                tags_html
+            )
+        } else {
+            format!(
+                "<article class=\"post\">\n<h1>{}</h1>\n<p class=\"meta\">{}</p>\n<div class=\"content\">\n{}</div>\n",
+                escape_html(&p.title),
+                ctx.meta_line(p),
+                p.html
+            )
+        };
         let newer = if k > 0 { posts.get(k - 1) } else { None };
         let older = posts.get(k + 1);
         if newer.is_some() || older.is_some() {
@@ -334,28 +568,25 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
             escape_json(if cfg.author.is_empty() { &cfg.title } else { &cfg.author }),
             escape_json(&cfg.language)
         );
-        let html = ctx.page(&p.title, &p.description, &p.url, &ld, &content);
+        let side = if cols { toc(&p.html, ctx.labels.contents) } else { String::new() };
+        let html = ctx.page_side(&p.title, &p.description, &p.url, &ld, &content, &side);
         write(out_path(out, &root, &p.url), &html)?;
     }
 
     // Pages.
     for p in pages.iter() {
-        let content = format!("<article class=\"page\">\n<h1>{}</h1>\n<div class=\"content\">\n{}</div>\n</article>\n", escape_html(&p.title), p.html);
-        let html = ctx.page(&p.title, &p.description, &p.url, "", &content);
+        let content = format!(
+            "<article class=\"{}page\">\n<h1>{}</h1>\n<div class=\"content\">\n{}</div>\n</article>\n",
+            if cols { "card pad " } else { "" },
+            escape_html(&p.title),
+            p.html
+        );
+        let side = if cols { toc(&p.html, ctx.labels.contents) } else { String::new() };
+        let html = ctx.page_side(&p.title, &p.description, &p.url, "", &content, &side);
         write(out_path(out, &root, &p.url), &html)?;
     }
 
     // Tags.
-    let mut tags: BTreeMap<String, (String, Vec<usize>)> = BTreeMap::new();
-    for (k, p) in posts.iter().enumerate() {
-        for t in p.tags.iter() {
-            let slug = util::slugify(t);
-            if slug.is_empty() {
-                continue;
-            }
-            tags.entry(slug).or_insert_with(|| (t.clone(), Vec::new())).1.push(k);
-        }
-    }
     let mut cloud = String::from("<div class=\"tags-cloud\">\n");
     for (slug, (name, list)) in tags.iter() {
         cloud.push_str(&format!(
@@ -365,11 +596,23 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
             escape_html(name),
             list.len()
         ));
-        let mut content = format!("<h1>{}{}</h1>\n<ul class=\"post-list\">\n", ctx.labels.tagged, escape_html(name));
+        let mut content = if cols {
+            format!(
+                "<div class=\"card feed\">\n<div class=\"feed-head\"><h1># {}</h1><span>{} {}</span></div>\n<ul class=\"post-list\">\n",
+                escape_html(name),
+                list.len(),
+                ctx.labels.posts
+            )
+        } else {
+            format!("<h1>{}{}</h1>\n<ul class=\"post-list\">\n", ctx.labels.tagged, escape_html(name))
+        };
         for &k in list.iter() {
             content.push_str(&ctx.list_item(&posts[k]));
         }
         content.push_str("</ul>\n");
+        if cols {
+            content.push_str("</div>\n");
+        }
         let url = format!("{}/tags/{}/", root, slug);
         let html = ctx.page(&format!("{}{}", ctx.labels.tagged, name), "", &url, "", &content);
         write(out_path(out, &root, &url), &html)?;
@@ -388,7 +631,7 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
             if year.is_some() {
                 archive.push_str("</ul>\n");
             }
-            archive.push_str(&format!("<h2>{}</h2>\n<ul>\n", y));
+            archive.push_str(&format!("<h2 id=\"y{}\">{}</h2>\n<ul>\n", y, y));
             year = Some(y);
         }
         archive.push_str(&format!(
@@ -405,6 +648,40 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
     let archive_url = format!("{}/archive/", root);
     let html = ctx.page(ctx.labels.archive, "", &archive_url, "", &archive);
     write(out_path(out, &root, &archive_url), &html)?;
+
+    // Search: a page that filters search.json in the browser.
+    let mut sj = String::from("[");
+    for (k, p) in posts.iter().enumerate() {
+        if k > 0 {
+            sj.push_str(",\n");
+        }
+        let tags_json: Vec<String> = p.tags.iter().map(|t| format!("\"{}\"", escape_json(t))).collect();
+        sj.push_str(&format!(
+            "{{\"t\":\"{}\",\"u\":\"{}\",\"d\":\"{}\",\"g\":[{}],\"a\":\"{}\"}}",
+            escape_json(&p.title),
+            escape_json(&p.url),
+            escape_json(&p.description),
+            tags_json.join(","),
+            p.date.map(|d| d.ymd()).unwrap_or_default()
+        ));
+    }
+    sj.push_str("]\n");
+    write(format!("{}/search.json", out), &sj)?;
+    let search_url = format!("{}/search/", root);
+    let script = theme::SEARCH_SCRIPT.replace("__ROOT__", &escape_json(&root)).replace("__RESULTS__", &escape_json(ctx.labels.results));
+    let html = ctx.page(
+        ctx.labels.search,
+        "",
+        &search_url,
+        "<meta name=\"robots\" content=\"noindex\">\n",
+        &format!(
+            "<section class=\"search-page\">\n<h1>{}</h1>\n<input id=\"q\" type=\"search\" placeholder=\"{}\" autocomplete=\"off\">\n<p class=\"info\" id=\"info\"></p>\n<ul class=\"post-list\" id=\"results\"></ul>\n</section>\n{}",
+            ctx.labels.search,
+            ctx.labels.search_placeholder,
+            script
+        ),
+    );
+    write(out_path(out, &root, &search_url), &html)?;
 
     // 404.
     let html = ctx.page(
@@ -509,14 +786,22 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
     }
     write(format!("{}/llms-full.txt", out), &full)?;
 
-    // Theme files, unless the site's static/ provides them, then static/.
-    write(format!("{}/style.css", out), theme::STYLE)?;
+    // The stylesheet and favicon, then the theme's static/, then the site's static/.
+    write(format!("{}/style.css", out), &String::from_utf8_lossy(&style))?;
     write(format!("{}/favicon.svg", out), theme::FAVICON)?;
-    let static_dir = format!("{}/static", site);
-    let mut statics = Vec::new();
-    util::walk(&static_dir, &mut statics);
-    for f in statics.iter() {
-        let rel = &f[static_dir.len()..];
+    let mut statics: Vec<(usize, String)> = Vec::new();
+    let mut dirs = Vec::new();
+    if let Some(d) = tdir.as_ref() {
+        dirs.push(format!("{}/static", d));
+    }
+    dirs.push(format!("{}/static", site));
+    for dir in dirs.iter() {
+        let mut found = Vec::new();
+        util::walk(dir, &mut found);
+        statics.extend(found.into_iter().map(|f| (dir.len(), f)));
+    }
+    for (cut, f) in statics.iter() {
+        let rel = &f[*cut..];
         let dest = format!("{}{}", out, rel);
         if let Some(slash) = dest.rfind('/') {
             fs::create_dir_all(&dest[..slash]).map_err(|e| format!("cannot create {}: {}", &dest[..slash], e))?;
@@ -525,13 +810,29 @@ pub fn build(site: &str, out: &str, opts: &Options) -> Result<Stats, String> {
         written += 1;
     }
 
-    Ok(Stats { pages: posts.len() + pages.len() + tags.len() + total_pages + 3, posts: posts.len(), files: written })
+    Ok(Stats { pages: posts.len() + pages.len() + tags.len() + total_pages + 4, posts: posts.len(), files: written })
+}
+
+/// Where a theme's files are: themes/<name>/, or <name> as a path from the site
+/// when it contains a slash. None for the built-in "classic" theme or a missing one.
+fn theme_dir(site: &str, name: &str) -> Option<String> {
+    let name = name.trim();
+    if name.is_empty() || name == "classic" {
+        return None;
+    }
+    let dir = if name.contains('/') { format!("{}/{}", site, name.trim_end_matches('/')) } else { format!("{}/themes/{}", site, name) };
+    if fs::metadata(format!("{}/base.html", dir)).is_ok() || fs::metadata(format!("{}/style.css", dir)).is_ok() {
+        Some(dir)
+    } else {
+        eprintln!("rablog: theme \"{}\" not found in {}; using the built-in classic theme", name, dir);
+        None
+    }
 }
 
 /// A fingerprint of every input file, to notice edits while serving.
 pub fn fingerprint(site: &str) -> u64 {
     let mut files = Vec::new();
-    for d in ["content", "static", "layouts"] {
+    for d in ["content", "static", "layouts", "themes"] {
         util::walk(&format!("{}/{}", site, d), &mut files);
     }
     files.push(format!("{}/rablog.toml", site));

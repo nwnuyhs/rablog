@@ -19,9 +19,9 @@ All measured with the Rattle toolchain at commit `3237c1496`, in a Linux contain
 
 | Metric | Value |
 |---|---|
-| Source | about 2,500 lines in 7 modules, standard library only |
+| Source | about 3,000 lines in 7 modules, standard library only |
 | Compile time | 1.2 s (`rattle-run --release`, unproved) |
-| Binary | about 830 KB, static, no dependencies |
+| Binary | about 900 KB, static, no dependencies |
 | Build 1,000 posts | about 0.3 s (1,133 pages and 1,140 files) |
 
 ## Try it

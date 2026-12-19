@@ -1,0 +1,11 @@
+# rattle.blog.do/zh/ — Rattle 博客中文版，由 rablog（用 Rattle 编写的静态博客生成器）生成。
+title = "Rattle 博客"
+description = "用 Anthropic 推出的可验证、类 Rust 编程语言 Rattle 开发真实软件：安装教程、能力边界与开源项目。本站由用 Rattle 编写的静态博客生成器 rablog 生成。"
+base_url = "https://rattle.blog.do/zh"
+author = "nwnuyhs"
+language = "zh-CN"
+posts_per_page = 10
+# 与英文站共用 Agora 主题（付费主题，不在 GitHub 仓库里；没有时自动用内置主题）。
+theme = "../site/themes/agora"
+menu = ["首页=/", "项目=/projects/", "rablog=/rablog/", "归档=/archive/", "标签=/tags/", "English=https://rattle.blog.do/"]
+footer = "非官方站点，与 Anthropic 无关。[GitHub 源码](https://github.com/nwnuyhs/rablog/tree/main/site-zh)"

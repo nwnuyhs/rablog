@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://rattle.blog.do/sitemap.xml
+Sitemap: https://rattle.blog.do/zh/sitemap.xml

@@ -4,14 +4,15 @@
 
 rablog 是一个类似 Hugo、Jekyll 的**静态博客生成器**：把一个文件夹的 Markdown 文件生成完整的静态网站。它用 Anthropic 推出的可验证、类 Rust 编程语言 [Rattle](https://github.com/anthropics/rattle) 编写，并**用 Rattle 编译器编译**成一个独立的程序文件。
 
-**演示站：** https://rattle.blog.do ，由 rablog 从 [`site/`](site/) 生成，并由 rablog 自带的服务器提供访问。
+**演示站：** 中文 https://rattle.blog.do/zh/ ，英文 https://rattle.blog.do 。分别由 rablog 从 [`site-zh/`](site-zh/) 和 [`site/`](site/) 生成，并由 rablog 自带的服务器提供访问。
 
 - 文章、独立页面、标签、按年归档、首页分页
 - RSS（`feed.xml`，含全文）、`sitemap.xml`、`robots.txt`、`404.html`
 - 自动生成 **`llms.txt` 和 `llms-full.txt`**，方便 AI 助手读取；每页带 canonical、Open Graph 和 JSON-LD 结构化数据
-- 内置简洁主题，支持深色模式，中英文界面
+- 内置简洁主题，支持深色模式；也可以用主题文件夹换外观；中英文界面
+- 浏览器内搜索（`/search/`，数据来自 `search.json`）
 - `rablog serve`：保存文件后自动重新生成并刷新浏览器
-- **1000 篇文章约 0.3 秒生成完**；单个约 830 KB 的程序，没有任何依赖
+- **1000 篇文章约 0.3 秒生成完**；单个约 900 KB 的程序，没有任何依赖
 
 ## 快速开始
 
@@ -37,7 +38,7 @@ Linux x86-64 程序可以在 [Releases](https://github.com/nwnuyhs/rablog/releas
 
 ```
 my-blog/
-  rablog.toml              # 标题、简介、base_url、语言、菜单等
+  rablog.toml              # 标题、简介、base_url、语言、主题、菜单等
   content/_index.md        # 可选：首页顶部介绍
   content/about.md         # 页面 /about/
   content/posts/hello.md   # 文章 /posts/hello/
@@ -57,11 +58,13 @@ draft: true
 ---
 ```
 
+演示站用的是 **[Agora 主题](https://www.ikehan.com/product/agora-theme-rablog/)**：付费的问答社区风格三栏主题（左侧话题、中间信息流、右侧侧栏和文章目录），不在本仓库里；没有它时，`site/` 会用内置的 classic 主题生成。
+
 完整文档（英文）：https://rattle.blog.do/rablog/
 
 ## 用 Rattle 编译
 
-源码在 [`src/`](src/)，约 2500 行 Rattle 的 Rust 方言代码（Markdown 解析、网站生成、HTTP 服务、主题），只用 Rattle 标准库。装了 Docker 的话：
+源码在 [`src/`](src/)，约 3000 行 Rattle 的 Rust 方言代码（Markdown 解析、网站生成、HTTP 服务、主题），只用 Rattle 标准库。装了 Docker 的话：
 
 ```sh
 ./scripts/build-rattle.sh

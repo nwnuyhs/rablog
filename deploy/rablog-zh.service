@@ -1,0 +1,19 @@
+[Unit]
+Description=rattle.blog.do/zh/ (rablog, Chinese demo site)
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/rablog
+ExecStart=/opt/rablog/rablog serve /opt/rablog/site-zh --no-watch --host 127.0.0.1 --port 18793 --output /opt/rablog/public-zh
+Restart=always
+RestartSec=2
+User=rablog
+Group=rablog
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/rablog/public-zh
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

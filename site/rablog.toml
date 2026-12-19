@@ -5,5 +5,6 @@ base_url = "https://rattle.blog.do"
 author = "nwnuyhs"
 language = "en"
 posts_per_page = 10
-menu = ["Home=/", "Projects=/projects/", "rablog=/rablog/", "Archive=/archive/", "Tags=/tags/", "GitHub=https://github.com/nwnuyhs/rablog"]
+theme = "agora"
+menu = ["Home=/", "Projects=/projects/", "rablog=/rablog/", "Archive=/archive/", "Tags=/tags/", "中文=/zh/"]
 footer = "Unofficial; not affiliated with Anthropic. Source on [GitHub](https://github.com/nwnuyhs/rablog/tree/main/site)"
